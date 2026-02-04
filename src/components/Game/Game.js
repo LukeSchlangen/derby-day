@@ -1,7 +1,8 @@
 import React, { Component } from 'react';
+import { ref, get, onChildAdded, push, set, child } from 'firebase/database';
 import Background from '../Background/Background';
 import Horse from '../Horse/Horse';
-import fire from '../../fire';
+import { db } from '../../fire';
 import firebaseObjectToArray from '../../helpers/firebaseObjectToArray';
 import './Game.css';
 import { lowerNumberFirst, lowerPlaceFirst } from '../../helpers/horseSorting';
@@ -29,11 +30,10 @@ export default class Game extends Component {
     this.resetGame = this.resetGame.bind(this);
   }
 
-  componentWillMount() {
+  componentDidMount() {
     /* Create reference to messages in Firebase Database */
-    const horsesRef = fire.database().ref('horses');
-    horsesRef
-      .once('value')
+    const horsesRef = ref(db, 'horses');
+    get(horsesRef)
       .then(snapshot => firebaseObjectToArray(snapshot))
       .then((horsesList) => {
         horsesList.forEach((horseVal) => {
@@ -46,8 +46,8 @@ export default class Game extends Component {
               whip: 0,
             }],
           });
-          const whipRef = fire.database().ref('horses').child(horseVal.id).child('whips');
-          whipRef.on('child_added', (whipVal) => {
+          const whipRef = child(ref(db, 'horses'), `${horseVal.id}/whips`);
+          onChildAdded(whipRef, (whipVal) => {
             this.setState({
               horses: this.state.horses.map(horse => (
                 {
@@ -59,9 +59,7 @@ export default class Game extends Component {
           });
         });
       });
-  }
 
-  componentDidMount() {
     this.runGame();
   }
 
@@ -96,12 +94,12 @@ export default class Game extends Component {
   }
 
   resetGame() {
-    fire.database().ref('race_history').push(this.state.horses);
-    const horsesRef = fire.database().ref('horses');
-    horsesRef.on('child_added', (horsesVal) => {
-      const horseRef = horsesRef.child(horsesVal.key);
-      horseRef.child('whips').set(null);
-      horseRef.child('player').set(null);
+    push(ref(db, 'race_history'), this.state.horses);
+    const horsesRef = ref(db, 'horses');
+    onChildAdded(horsesRef, (horsesVal) => {
+      const horseRef = child(horsesRef, horsesVal.key);
+      set(child(horseRef, 'whips'), null);
+      set(child(horseRef, 'player'), null);
     });
   }
 

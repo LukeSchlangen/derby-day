@@ -1,5 +1,5 @@
 import React from 'react';
-import { Redirect } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import Lobby from '../Lobby/Lobby';
 import Game from '../Game/Game';
 import Logout from '../Logout/Logout';
@@ -11,7 +11,7 @@ const RaceTrack = props => (
       ? <Game {...props} />
       : <Lobby {...props} />
     }
-    {props.horses.selectedHorseId ? <Redirect to="/" /> : ''}
+    {props.horses.selectedHorseId ? <Navigate to="/" replace /> : ''}
     <br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br />
     <br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br />
     <br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br />

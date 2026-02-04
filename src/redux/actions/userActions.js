@@ -1,3 +1,4 @@
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { firebaseAuth, loginWithGoogle } from '../../fire';
 import { HORSES_ACTIONS } from './horsesActions';
 
@@ -18,6 +19,10 @@ const logoutFlow = (dispatch) => {
 };
 
 const loginFlow = (dispatch, user) => {
+  if (!user) {
+    logoutFlow(dispatch);
+    return;
+  }
   dispatch({
     type: USER_ACTIONS.SET_USER,
     user,
@@ -28,15 +33,14 @@ const loginFlow = (dispatch, user) => {
 };
 
 export const fetchUser = () => (dispatch) => {
-  firebaseAuth.onAuthStateChanged(
+  onAuthStateChanged(firebaseAuth,
     (user) => { loginFlow(dispatch, user); },
     () => { logoutFlow(dispatch); },
   );
 };
 
 export const logoutUser = () => (dispatch) => {
-  firebaseAuth
-    .signOut()
+  signOut(firebaseAuth)
     .then(() => { logoutFlow(dispatch); });
 };
 
