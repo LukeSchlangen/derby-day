@@ -1,5 +1,5 @@
 import React, { Component } from 'react';
-import { Route, BrowserRouter, Switch } from 'react-router-dom';
+import { Route, BrowserRouter, Routes } from 'react-router-dom';
 import { connect } from 'react-redux';
 import Navigation from '../Navigation/Navigation';
 import Player from '../Player/Player';
@@ -23,17 +23,16 @@ class Dashboard extends Component {
     return (
       <BrowserRouter>
         <div>
-          <Switch>
+          <Routes>
             <Route
               path="/"
-              exact
-              render={() => <Player {...this.props} />}
+              element={<Player {...this.props} />}
             />
             <Route
               path="/racetrack"
-              render={() => <RaceTrack {...this.props} />}
+              element={<RaceTrack {...this.props} />}
             />
-          </Switch>
+          </Routes>
           {/* It might make sense for all navigation to be removed for production build
           There really isn't a reason for the user to bounce back and forth
           and having multiple racetracks open could be bad */}
