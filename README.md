@@ -49,3 +49,9 @@ firebase login
 npm run deploy:hosting   # Build and deploy Hosting only
 npm run deploy           # Build and deploy Hosting + RTDB rules
 ```
+
+### Automated GitHub Actions Deploys
+The repo includes [`.github/workflows/firebase-hosting.yml`](./.github/workflows/firebase-hosting.yml). To enable automatic deploys to Firebase Hosting on every push to `master`:
+1. Generate a Firebase service account JSON (or run `firebase init hosting:github`).
+2. Add it as a GitHub Actions secret named `FIREBASE_SERVICE_ACCOUNT_DERBY_DAY`.
+Until that secret is added, the workflow completes cleanly with a notice skipping deployment.

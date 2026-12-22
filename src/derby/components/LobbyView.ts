@@ -1,3 +1,4 @@
+import { ConfirmActionDialog } from "#components/ConfirmActionDialog"
 import { HorseCard } from "#components/HorseCard"
 import { TrackSelector } from "#components/TrackSelector"
 import {
@@ -32,6 +33,10 @@ export const LobbyViewMessage = UiSchema.TaggedEnum({
   ClickedHorse: { horseId: Schema.String },
   ClickedStartWithCpu: {},
   ClickedSeedField: { count: Schema.Literals([8, 10]) },
+  ClickedResetGates: {},
+  ClickedCopyJoinLink: {},
+  ToggledResetDialog: { open: Schema.Boolean },
+  ToggledReseedDialog: { open: Schema.Boolean },
   SelectedFilter: { filter: FilterTab },
   ToggledTrackMenu: { open: Schema.Boolean },
   SelectedTrack: { trackId: TrackId },
@@ -182,17 +187,79 @@ export class SetTrackCmd extends Command.Service<SetTrackCmd>()(
   )
 }
 
+export class ResetGatesCmd extends Command.Service<ResetGatesCmd>()(
+  "derby/ResetGates",
+  { args: { user: AppUser, horses: Schema.Array(Horse) }, success: LobbyViewMessage }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function*() {
+      const derby = yield* DerbyService
+      return ({ user, horses }) =>
+        derby.resetRace(user.mode, horses).pipe(
+          Effect.match({
+            onSuccess: () =>
+              LobbyViewMessage.ActionSucceeded({
+                title: "All gates cleared",
+                description: "Every starting gate is open for a fresh race."
+              }),
+            onFailure: (err) =>
+              LobbyViewMessage.ActionFailed({
+                title: "Could not reset gates",
+                description: err.message
+              })
+          })
+        )
+    })
+  )
+}
+
+export const CopyJoinLinkCmd = Command.make(
+  "derby/CopyJoinLink",
+  {},
+  () =>
+    Effect.tryPromise({
+      try: async () => {
+        if (typeof window === "undefined") {
+          throw new Error("Join link unavailable outside the browser.")
+        }
+        const url = window.location.origin
+        if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url)
+          return url
+        }
+        return url
+      },
+      catch: (err) => (err instanceof Error ? err.message : "Could not copy join link.")
+    }).pipe(
+      Effect.match({
+        onSuccess: (url) =>
+          LobbyViewMessage.ActionSucceeded({
+            title: "Join link ready",
+            description: `Share ${url} so players can pick a mount.`
+          }),
+        onFailure: (message) =>
+          LobbyViewMessage.ActionFailed({
+            title: "Could not copy link",
+            description: message
+          })
+      })
+    )
+)
+
 export const LobbyViewCommandsLayer = Layer.mergeAll(
   ClaimHorseCmd.layer,
   ReleaseHorseCmd.layer,
   FillWithCpuCmd.layer,
   SeedHorsesCmd.layer,
-  SetTrackCmd.layer
+  SetTrackCmd.layer,
+  ResetGatesCmd.layer
 )
 
 const LobbyViewModel = Schema.Struct({
   filter: FilterTab,
-  trackMenuOpen: Schema.Boolean
+  trackMenuOpen: Schema.Boolean,
+  resetDialogOpen: Schema.Boolean,
+  reseedDialogOpen: Schema.Boolean
 })
 
 export const LobbyViewNoDeps = Html.component({
@@ -208,7 +275,9 @@ export const LobbyViewNoDeps = Html.component({
 }).make({
   init: () => ({
     filter: "all" as const,
-    trackMenuOpen: false
+    trackMenuOpen: false,
+    resetDialogOpen: false,
+    reseedDialogOpen: false
   }),
   update: {
     ClickedHorse: ($, { horseId }) => {
@@ -245,7 +314,19 @@ export const LobbyViewNoDeps = Html.component({
       )
     },
     ClickedSeedField: ($, { count }) =>
-      $.run(SeedHorsesCmd.make({ user: $.props.user, count })),
+      $.evolve({ reseedDialogOpen: false }).run(
+        SeedHorsesCmd.make({ user: $.props.user, count })
+      ),
+    ClickedResetGates: ($) =>
+      $.evolve({ resetDialogOpen: false }).run(
+        ResetGatesCmd.make({ user: $.props.user, horses: [...$.props.horses] })
+      ),
+    ClickedCopyJoinLink: ($) =>
+      $.run(CopyJoinLinkCmd.make()),
+    ToggledResetDialog: ($, { open }) =>
+      $.evolve({ resetDialogOpen: open }),
+    ToggledReseedDialog: ($, { open }) =>
+      $.evolve({ reseedDialogOpen: open }),
     SelectedFilter: ($, { filter }) =>
       $.evolve({ filter }),
     ToggledTrackMenu: ($, { open }) =>
@@ -289,7 +370,9 @@ export const LobbyViewNoDeps = Html.component({
       h.isRunning(ClaimHorseCmd) ||
       h.isRunning(ReleaseHorseCmd) ||
       h.isRunning(FillWithCpuCmd) ||
-      h.isRunning(SeedHorsesCmd)
+      h.isRunning(SeedHorsesCmd) ||
+      h.isRunning(ResetGatesCmd)
+    const nextFieldSize: 8 | 10 = total === 10 ? 8 : 10
 
     const filterHorses = (tab: FilterTab) => {
       if (tab === "open") return horses.filter((horse) => horse.player === null)
@@ -346,6 +429,41 @@ export const LobbyViewNoDeps = Html.component({
                 )
               )
           })
+        ),
+        h.div.class("lobby-host-actions").children(
+          Button(h, {
+            onPress: LobbyViewMessage.ClickedCopyJoinLink()
+          })
+            .class("btn btn-secondary btn-sm")
+            .children("Copy Join Link"),
+          total > 0
+            ? ConfirmActionDialog(h, {
+              key: "lobby-reseed-dialog",
+              open: model.reseedDialogOpen,
+              triggerLabel: `Switch to ${nextFieldSize} Horses`,
+              triggerClass: "btn btn-secondary btn-sm",
+              triggerDisabled: isBusy,
+              title: `Reseed as a ${nextFieldSize}-horse field?`,
+              description: `This replaces the current starting gates with a fresh ${nextFieldSize}-horse Derby Day field and clears existing gate claims.`,
+              confirmLabel: `Load ${nextFieldSize} Horses`,
+              onOpenChange: (open) => LobbyViewMessage.ToggledReseedDialog({ open }),
+              onConfirm: () => LobbyViewMessage.ClickedSeedField({ count: nextFieldSize })
+            })
+            : null,
+          claimed > 0
+            ? ConfirmActionDialog(h, {
+              key: "lobby-reset-dialog",
+              open: model.resetDialogOpen,
+              triggerLabel: "Reset Gates",
+              triggerClass: "btn btn-ghost-dark btn-sm",
+              triggerDisabled: isBusy,
+              title: "Clear all claimed gates?",
+              description: "This releases every player and CPU mount so the lobby starts fresh.",
+              confirmLabel: "Reset Gates",
+              onOpenChange: (open) => LobbyViewMessage.ToggledResetDialog({ open }),
+              onConfirm: () => LobbyViewMessage.ClickedResetGates()
+            })
+            : null
         )
       ),
       total === 0

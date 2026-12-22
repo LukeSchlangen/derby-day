@@ -6,7 +6,7 @@ import { Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { Router } from "effect/ui"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { TestHost } from "effect/ui/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import { App } from "./App.ts"
 import { AppRoute } from "./routes.ts"
 
@@ -46,8 +46,15 @@ layer(AppTestLayer, { buildPerTest: true })("App (Play)", (it) => {
       yield* TestClock.adjust("500 millis")
       yield* play.expect(meter).toHaveAttribute("aria-valuenow", "71")
 
-      // 5. Navigate to History and verify tabs render pre-seeded records
+      // 5. Navigate to Race Track, verify 3-2-1 countdown transitions to AND THEY'RE OFF!
       const router = yield* Router.Router
+      yield* router.navigate(AppRoute.RaceTrack.href())
+      yield* play.expect(Locator.text("Riders to the Gate")).toExist()
+      yield* play.expect(Locator.text("3")).toExist()
+      yield* TestClock.adjust("3 seconds")
+      yield* play.expect(Locator.text("AND THEY'RE OFF!")).toExist()
+
+      // 6. Navigate to History and verify tabs render pre-seeded records
       yield* router.navigate(AppRoute.History.href())
       yield* play.expect(HtmlLocator.role("heading", { name: "Race History & Standings" })).toExist()
       yield* play.click(HtmlLocator.role("tab", { name: "Horses" }))

@@ -1,7 +1,8 @@
-import { getSilkTheme, type Horse, horseProfileSrc, ROBOT_AVATAR_SRC } from "#domain/Horse"
-import { type AppUser, getUserInitials, isComputerPlayer, isSamePlayer } from "#domain/Player"
+import { JockeyAvatar } from "#components/JockeyAvatar"
+import { getSilkTheme, type Horse, horseProfileSrc } from "#domain/Horse"
+import { type AppUser, isComputerPlayer, isSamePlayer } from "#domain/Player"
 import type { Html } from "effect/ui/html"
-import { Avatar, Button } from "effect/ui/kit"
+import { Button } from "effect/ui/kit"
 
 export const HorseCard = <M>(
   h: Html.H<M>,
@@ -69,18 +70,12 @@ export const HorseCard = <M>(
         h.span.class("horse-card-meta").children(statusTag, h.span(subtitle))
       ),
       horse.player !== null
-        ? Avatar(h, {
+        ? JockeyAvatar(h, {
           key: `avatar-${horse.id}`,
-          props: {
-            src: isCpu ? ROBOT_AVATAR_SRC : (horse.player.photoUrl ?? "")
-          },
-          view: (avatar) =>
-            avatar.root(h.span.class("avatar avatar-sm")).children(
-              avatar.image(h.img.class("avatar-img").attr("alt", horse.player?.name ?? "")),
-              avatar.fallback(h.span.class("avatar-fallback"))?.children(
-                isCpu ? "AI" : getUserInitials(horse.player?.name ?? "J")
-              )
-            )
+          name: horse.player.name,
+          photoUrl: horse.player.photoUrl,
+          isComputer: isCpu,
+          size: "sm"
         })
         : null
     )

@@ -298,13 +298,12 @@ export class DerbyService extends Context.Service<DerbyService, {
           : Stream.callback<WhipEvent, DerbyError>((queue) =>
             Effect.gen(function*() {
               const db = getFirebaseDb()
-              const mountedAtMs = Date.now()
               const unsubscribers: Array<() => void> = []
 
               for (const horseId of horseIds) {
                 const whipsRef = query(ref(db, `horses/${horseId}/whips`), limitToLast(5))
                 let primed = false
-                // Ignore historical whips present before the race stream attached
+                // Firebase RTDB fires onChildAdded for existing children before onValue resolves
                 const unsubValue = onValue(whipsRef, () => {
                   primed = true
                 }, { onlyOnce: true })
@@ -313,7 +312,7 @@ export class DerbyService extends Context.Service<DerbyService, {
                 const unsubChild = onChildAdded(
                   whipsRef,
                   (snapshot) => {
-                    if (!primed && Date.now() - mountedAtMs < 350) {
+                    if (!primed) {
                       return
                     }
                     const raw = snapshot.val()

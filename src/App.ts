@@ -3,7 +3,7 @@ import { AppHeader } from "#components/AppHeader"
 import { SoundProvider } from "#sound/SoundProvider"
 import { Schema } from "effect"
 import { Component, Head, Router, UiSchema } from "effect/ui"
-import { Html, HtmlHead } from "effect/ui/html"
+import { Html, HtmlHead, HtmlSubscription } from "effect/ui/html"
 import { Toaster, ToasterRelay, ToastProvider } from "effect/ui/kit"
 import { HistoryPage } from "./pages/HistoryPage.ts"
 import { LoginPage } from "./pages/LoginPage.ts"
@@ -13,28 +13,31 @@ import { RaceTrackPage } from "./pages/RaceTrackPage.ts"
 import { AppRoute } from "./routes.ts"
 
 const AppMessage = UiSchema.TaggedEnum({
-  ChangedRoute: { route: AppRoute }
+  ChangedRoute: { route: AppRoute },
+  ConnectivityChanged: { online: Schema.Boolean }
 })
 
 const AppContent = Html.component({
   name: "DerbyAppContent",
   props: Schema.Struct({ route: AppRoute }),
-  model: Schema.Struct({ route: AppRoute }),
+  model: Schema.Struct({ route: AppRoute, online: Schema.Boolean }),
   message: AppMessage,
   reads: { auth: AuthProvider }
 }).make({
-  init: ($) => ({ route: $.props.route }),
+  init: ($) => ({ route: $.props.route, online: true }),
   update: {
-    ChangedRoute: ($, { route }) => $.evolve({ route })
+    ChangedRoute: ($, { route }) => $.evolve({ route }),
+    ConnectivityChanged: ($, { online }) => $.evolve({ online })
   },
   subscriptions: ({ model }) => [
-    Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route }))
+    Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
+    HtmlSubscription.onConnectivity((online) => AppMessage.ConnectivityChanged({ online }))
   ],
   head: () => [
     Head.titleTemplate((title) => `${title} · Derby Day`),
     HtmlHead.lang("en")
   ],
-  view: (h, { route }) => {
+  view: (h, { route, online }) => {
     const authState = h.reads.auth.auth
 
     if (authState._tag === "Loading") {
@@ -51,6 +54,11 @@ const AppContent = Html.component({
     const { user } = authState
     return h.div.class("app-shell").children(
       AppHeader(h, { key: "app-header", props: { route, user } }),
+      !online && user.mode === "firebase"
+        ? h.div.class("offline-banner").attr("role", "status").children(
+          "You are offline — live paddock updates will resume automatically when your connection returns."
+        )
+        : null,
       h.main.class("page-main").children(
         AppRoute.match(route, {
           Player: (r) => PlayerPage(h, { key: AppRoute.printPath(r), props: { user } }),

@@ -28,6 +28,7 @@ export const TrackSelector = <M>(
       value: options.value,
       items: venueItems,
       disabled: options.disabled === true,
+      alignItemWithTrigger: false,
       side: "bottom",
       align: "end",
       sideOffset: 8

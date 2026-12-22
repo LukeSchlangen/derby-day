@@ -10,7 +10,8 @@ import {
   RaceBroadcastMessage,
   RaceBroadcastNoDeps,
   ResetRaceCmd,
-  SaveRaceResultCmd
+  SaveRaceResultCmd,
+  SendDockWhipCmd
 } from "./RaceBroadcast.ts"
 
 const user: AppUser = {
@@ -45,7 +46,7 @@ describe("RaceBroadcast (Story)", () => {
       assert.strictEqual(s.model.countdownRemaining, 0)
     }))
 
-  it.effect("applies ReceivedWhip boosts, saves race result exactly once on finish, supports hold, and triggers ResetRaceCmd", () =>
+  it.effect("applies ReceivedWhip boosts, saves race result exactly once on finish, supports hold, and triggers ResetRaceCmd only once", () =>
     Effect.gen(function*() {
       const s = yield* Story.make(RaceBroadcastNoDeps, { user, horses, trackId: "dirt-night" })
       s.shared(SoundProvider, { muted: true })
@@ -84,7 +85,7 @@ describe("RaceBroadcast (Story)", () => {
         .send(RaceBroadcastMessage.AutoResetTick())
       assert.strictEqual(s.model.autoResetRemaining, AUTO_RESET_SECONDS)
 
-      // Resuming and reaching 0 issues ResetRaceCmd
+      // Resuming and reaching 0 issues ResetRaceCmd exactly once
       s.send(RaceBroadcastMessage.ToggledHoldResults())
         .given((model) => ({ ...model, autoResetRemaining: 1 }))
         .send(RaceBroadcastMessage.AutoResetTick())
@@ -94,5 +95,29 @@ describe("RaceBroadcast (Story)", () => {
           _tag: "RequestedAdd",
           toast: { id: "race-reset-ok", title: "Gates cleared for the next race!", type: "success", timeout: 2800 }
         })
+      assert.strictEqual(s.model.autoResetRemaining, 0)
+
+      // Extra AutoResetTick at 0 must not trigger a duplicate reset
+      s.send(RaceBroadcastMessage.AutoResetTick())
+      assert.strictEqual(s.pending.length, 0)
+    }))
+
+  it.effect("does not double-apply dock whip locally in Firebase mode", () =>
+    Effect.gen(function*() {
+      const fbUser: AppUser = { ...user, mode: "firebase" }
+      const s = yield* Story.make(RaceBroadcastNoDeps, { user: fbUser, horses, trackId: "turf-day" })
+      s.shared(SoundProvider, { muted: true })
+        .given((model) => ({
+          ...model,
+          phase: "Running" as const,
+          countdownRemaining: 0
+        }))
+        .send(RaceBroadcastMessage.ClickedDockWhip())
+        .expectExact(SendDockWhipCmd)
+        .resolve(SendDockWhipCmd, RaceBroadcastMessage.DockWhipSent())
+
+      // Wait for whipStream instead of mutating locally
+      assert.strictEqual(s.model.runners[0]!.whipCount, 0)
+      assert.isBelow(s.model.dockPower, 75)
     }))
 })

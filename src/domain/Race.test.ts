@@ -4,6 +4,7 @@ import {
   applyWhipStamina,
   applyWhipToRunners,
   createRunnersFromHorses,
+  formatSplitMargin,
   isRaceComplete,
   recoverStamina,
   sortRunnersByPosition,
@@ -73,5 +74,12 @@ describe("Race domain", () => {
     assert.strictEqual(sorted[0]!.id, "horse-2")
     assert.strictEqual(sorted[1]!.id, "horse-3")
     assert.strictEqual(sorted[2]!.id, "horse-1")
+  })
+
+  it("formats finish split margins cleanly", () => {
+    assert.strictEqual(formatSplitMargin(12000, 12000), "Winner")
+    assert.strictEqual(formatSplitMargin(12450, 12000), "+0.45s")
+    assert.strictEqual(formatSplitMargin(null, 12000), "")
+    assert.strictEqual(formatSplitMargin(12000, null), "")
   })
 })

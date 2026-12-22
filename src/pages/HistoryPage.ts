@@ -1,5 +1,6 @@
 import { LiveRaceHistory } from "#derby/queries/LiveRaceHistory"
-import { getSilkTheme, horseProfileSrc, ROBOT_AVATAR_SRC } from "#domain/Horse"
+import { JockeyAvatar } from "#components/JockeyAvatar"
+import { getSilkTheme, horseProfileSrc } from "#domain/Horse"
 import { AppUser } from "#domain/Player"
 import { formatRaceTime, ordinalPlace } from "#domain/Race"
 import {
@@ -190,9 +191,13 @@ const HistoryPageNoDeps = Html.component({
                             h.td.class("mono").children(`#${idx + 1}`),
                             h.td(
                               h.div.class("entity-cell").children(
-                                h.img
-                                  .attr("src", row.isComputer ? ROBOT_AVATAR_SRC : (row.photoUrl ?? ROBOT_AVATAR_SRC))
-                                  .attr("alt", ""),
+                                JockeyAvatar(h, {
+                                  key: `jockey-avatar-${row.key}`,
+                                  name: row.name,
+                                  photoUrl: row.photoUrl ?? null,
+                                  isComputer: row.isComputer === true,
+                                  size: "sm"
+                                }),
                                 h.strong(row.name)
                               )
                             ),

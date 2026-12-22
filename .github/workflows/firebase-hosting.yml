@@ -1,0 +1,42 @@
+name: Deploy to Firebase Hosting
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - name: Check Firebase service account secret
+        id: check_secret
+        env:
+          HAS_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DERBY_DAY != '' }}
+        run: |
+          if [ "$HAS_SECRET" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Firebase Hosting deploy — add FIREBASE_SERVICE_ACCOUNT_DERBY_DAY in repository Secrets to enable automated deploys."
+          fi
+      - if: steps.check_secret.outputs.enabled == 'true'
+        run: npm ci
+      - if: steps.check_secret.outputs.enabled == 'true'
+        run: npm run typecheck
+      - if: steps.check_secret.outputs.enabled == 'true'
+        run: npm test
+      - if: steps.check_secret.outputs.enabled == 'true'
+        run: npm run build
+      - if: steps.check_secret.outputs.enabled == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DERBY_DAY }}
+          channelId: live
+          projectId: derby-day

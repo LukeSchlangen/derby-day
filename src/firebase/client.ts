@@ -17,7 +17,8 @@ const firebaseConfig = {
 let cachedApp: FirebaseApp | null = null
 let cachedAuth: Auth | null = null
 let cachedDb: Database | null = null
-let emulatorsConnected = false
+let authEmulatorConnected = false
+let dbEmulatorConnected = false
 
 export const getFirebaseApp = (): FirebaseApp => {
   if (cachedApp) return cachedApp
@@ -29,12 +30,9 @@ export const getFirebaseApp = (): FirebaseApp => {
 export const getFirebaseAuth = (): Auth => {
   if (cachedAuth) return cachedAuth
   cachedAuth = getAuth(getFirebaseApp())
-  if (env.VITE_USE_FIREBASE_EMULATORS === "true" && !emulatorsConnected) {
+  if (env.VITE_USE_FIREBASE_EMULATORS === "true" && !authEmulatorConnected) {
     connectAuthEmulator(cachedAuth, "http://127.0.0.1:9099", { disableWarnings: true })
-    if (cachedDb) {
-      connectDatabaseEmulator(cachedDb, "127.0.0.1", 9000)
-      emulatorsConnected = true
-    }
+    authEmulatorConnected = true
   }
   return cachedAuth
 }
@@ -42,11 +40,9 @@ export const getFirebaseAuth = (): Auth => {
 export const getFirebaseDb = (): Database => {
   if (cachedDb) return cachedDb
   cachedDb = getDatabase(getFirebaseApp())
-  if (env.VITE_USE_FIREBASE_EMULATORS === "true" && !emulatorsConnected) {
+  if (env.VITE_USE_FIREBASE_EMULATORS === "true" && !dbEmulatorConnected) {
     connectDatabaseEmulator(cachedDb, "127.0.0.1", 9000)
-    if (cachedAuth) {
-      emulatorsConnected = true
-    }
+    dbEmulatorConnected = true
   }
   return cachedDb
 }

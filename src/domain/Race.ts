@@ -202,6 +202,17 @@ export const formatRaceTime = (ms: number | null): string => {
   return `${(Math.max(0, ms) / 1000).toFixed(2)}s`
 }
 
+export const formatSplitMargin = (
+  runnerTimeMs: number | null,
+  winnerTimeMs: number | null
+): string => {
+  if (runnerTimeMs === null || winnerTimeMs === null) return ""
+  if (!Number.isFinite(runnerTimeMs) || !Number.isFinite(winnerTimeMs)) return ""
+  const deltaMs = runnerTimeMs - winnerTimeMs
+  if (deltaMs <= 0) return "Winner"
+  return `+${(deltaMs / 1000).toFixed(2)}s`
+}
+
 export const ordinalPlace = (place: number): string => {
   const mod100 = place % 100
   if (mod100 >= 11 && mod100 <= 13) return `${place}th`

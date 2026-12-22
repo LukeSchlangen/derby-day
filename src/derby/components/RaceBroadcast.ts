@@ -1,12 +1,12 @@
 import { ConfirmActionDialog } from "#components/ConfirmActionDialog"
+import { JockeyAvatar } from "#components/JockeyAvatar"
 import { TrackBackground } from "#components/TrackBackground"
 import {
   findUserHorseId,
   getSilkTheme,
   Horse,
   horseGifSrc,
-  horseProfileSrc,
-  ROBOT_AVATAR_SRC
+  horseProfileSrc
 } from "#domain/Horse"
 import { AppUser, isComputerPlayer, isSamePlayer } from "#domain/Player"
 import {
@@ -17,6 +17,7 @@ import {
   createRunnersFromHorses,
   FAST_WHIP_THRESHOLD,
   formatRaceTime,
+  formatSplitMargin,
   INITIAL_STAMINA,
   isRaceComplete,
   ordinalPlace,
@@ -36,7 +37,7 @@ import { SoundService } from "#sound/SoundService"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
-import { Button, Meter, Switch, ToastProvider } from "effect/ui/kit"
+import { Button, Meter, Progress, Switch, ToastProvider } from "effect/ui/kit"
 import { DerbyService } from "../services/DerbyService.ts"
 
 export const RaceBroadcastMessage = UiSchema.TaggedEnum({
@@ -229,10 +230,14 @@ export const RaceBroadcastNoDeps = Html.component({
       return $.evolve({ runners: nextRunners })
     },
     AutoResetTick: ($) => {
-      if ($.model.phase !== "Finished" || $.model.holdResults) return $.model
+      if ($.model.phase !== "Finished" || $.model.holdResults || $.model.autoResetRemaining <= 0) {
+        return $.model
+      }
       const next = $.model.autoResetRemaining - 1
       if (next <= 0) {
-        return $.run(ResetRaceCmd.make({ user: $.props.user, horses: [...$.props.horses] }))
+        return $.evolve({ autoResetRemaining: 0 }).run(
+          ResetRaceCmd.make({ user: $.props.user, horses: [...$.props.horses] })
+        )
       }
       return $.evolve({ autoResetRemaining: next })
     },
@@ -250,16 +255,17 @@ export const RaceBroadcastNoDeps = Html.component({
       if (!myHorseId) return $.model
       const currentPower = $.model.dockPower
       const nextPower = applyWhipStamina(currentPower)
-      const nextRunners = applyWhipToRunners($.model.runners, myHorseId, currentPower, $.model.elapsedMs)
-      const updated = $.evolve({ dockPower: nextPower, runners: nextRunners })
       if ($.props.user.mode === "firebase") {
+        const drained = $.evolve({ dockPower: nextPower })
         return $.reads.sound.muted
-          ? updated.run(SendDockWhipCmd.make({ user: $.props.user, horseId: myHorseId, power: currentPower }))
-          : updated.run(
+          ? drained.run(SendDockWhipCmd.make({ user: $.props.user, horseId: myHorseId, power: currentPower }))
+          : drained.run(
             SendDockWhipCmd.make({ user: $.props.user, horseId: myHorseId, power: currentPower }),
             PlaySoundCmd.make({ cue: "whip" })
           )
       }
+      const nextRunners = applyWhipToRunners($.model.runners, myHorseId, currentPower, $.model.elapsedMs)
+      const updated = $.evolve({ dockPower: nextPower, runners: nextRunners })
       return $.reads.sound.muted ? updated : updated.run(PlaySoundCmd.make({ cue: "whip" }))
     },
     DockRecoveredTick: ($) => $.evolve({ dockPower: (p) => recoverStamina(p) }),
@@ -322,6 +328,7 @@ export const RaceBroadcastNoDeps = Html.component({
         ),
       model.phase === "Finished" &&
         !model.holdResults &&
+        model.autoResetRemaining > 0 &&
         Subscription.make(
           "auto-reset",
           Stream.tick("1 second").pipe(
@@ -342,6 +349,8 @@ export const RaceBroadcastNoDeps = Html.component({
     const venue = getTrackVenue(h.props.trackId)
     const ordered = sortRunnersByPosition(model.runners)
     const topThree = ordered.slice(0, 3)
+    const winnerTimeMs = ordered[0]?.finishTimeMs ?? null
+    const leadPct = Math.round(Math.min(100, Math.max(0, ordered[0]?.percentLeft ?? 0)))
     const myHorseId = findUserHorseId(h.props.horses, h.props.user)
     const myHorse = myHorseId ? h.props.horses.find((horse) => horse.id === myHorseId) ?? null : null
     const laneCount = Math.max(1, model.runners.length)
@@ -366,6 +375,17 @@ export const RaceBroadcastNoDeps = Html.component({
                     .children(String(idx + 1)),
                   h.span(runner.name)
                 )
+              })
+            ),
+            h.div.class("race-lead-progress").children(
+              Progress(h, {
+                props: { value: leadPct, valueText: `Leader progress ${leadPct}%` },
+                view: (progress) =>
+                  progress.root(h.div.class("progress")).children(
+                    progress.track(h.div.class("progress-track race-progress-track")).children(
+                      progress.indicator(h.div.class("progress-indicator"))
+                    )
+                  )
               })
             )
           ),
@@ -440,7 +460,22 @@ export const RaceBroadcastNoDeps = Html.component({
           model.phase === "Countdown"
             ? h.div.class("countdown-overlay").attr("role", "status").attr("aria-live", "assertive").children(
               h.div.class("countdown-number").children(String(model.countdownRemaining)),
-              h.div.class("countdown-caption").children("Riders to the Gate")
+              h.div.class("countdown-caption").children("Riders to the Gate"),
+              h.div.class("preload-sprites").attr("aria-hidden", "true").children(
+                model.runners.map((runner) =>
+                  h.img
+                    .key(`preload-${runner.id}`)
+                    .attr("src", horseGifSrc(runner.number, true))
+                    .attr("alt", "")
+                    .attr("width", "1")
+                    .attr("height", "1")
+                )
+              )
+            )
+            : null,
+          model.phase === "Running" && model.elapsedMs < 1300
+            ? h.div.class("race-start-banner").attr("role", "status").attr("aria-live", "polite").children(
+              "AND THEY'RE OFF!"
             )
             : null,
           model.phase === "Finished"
@@ -485,6 +520,7 @@ export const RaceBroadcastNoDeps = Html.component({
                         h.th("Horse"),
                         h.th("Jockey"),
                         h.th("Time"),
+                        h.th("Margin"),
                         h.th("Whips")
                       )
                     ),
@@ -492,6 +528,8 @@ export const RaceBroadcastNoDeps = Html.component({
                       ordered.map((runner) => {
                         const silk = getSilkTheme(runner.number)
                         const isCpu = isComputerPlayer(runner.player)
+                        const jockeyName = isCpu ? "CPU Jockey" : (runner.player?.name ?? "Jockey")
+                        const margin = formatSplitMargin(runner.finishTimeMs, winnerTimeMs)
                         return h.tr.key(`row-${runner.id}`).children(
                           h.td.class("mono").children(ordinalPlace(runner.finishPlace ?? 0)),
                           h.td(
@@ -505,13 +543,18 @@ export const RaceBroadcastNoDeps = Html.component({
                           ),
                           h.td(
                             h.div.class("entity-cell").children(
-                              h.img
-                                .attr("src", isCpu ? ROBOT_AVATAR_SRC : (runner.player?.photoUrl ?? ROBOT_AVATAR_SRC))
-                                .attr("alt", ""),
-                              h.span(runner.player?.name ?? "CPU Jockey")
+                              JockeyAvatar(h, {
+                                key: `podium-avatar-${runner.id}`,
+                                name: jockeyName,
+                                photoUrl: runner.player?.photoUrl ?? null,
+                                isComputer: isCpu,
+                                size: "sm"
+                              }),
+                              h.span(jockeyName)
                             )
                           ),
                           h.td.class("mono").children(formatRaceTime(runner.finishTimeMs)),
+                          h.td.class("mono", "split-margin").children(margin || "—"),
                           h.td.class("mono").children(String(runner.whipCount))
                         )
                       })
