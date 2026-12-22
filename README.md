@@ -51,7 +51,12 @@ npm run deploy           # Build and deploy Hosting + RTDB rules
 ```
 
 ### Automated GitHub Actions Deploys
-The repo includes [`.github/workflows/firebase-hosting.yml`](./.github/workflows/firebase-hosting.yml). To enable automatic deploys to Firebase Hosting on every push to `master`:
-1. Generate a Firebase service account JSON (or run `firebase init hosting:github`).
-2. Add it as a GitHub Actions secret named `FIREBASE_SERVICE_ACCOUNT_DERBY_DAY`.
-Until that secret is added, the workflow completes cleanly with a notice skipping deployment.
+The repo includes two Firebase Hosting workflows:
+- [`.github/workflows/firebase-hosting.yml`](./.github/workflows/firebase-hosting.yml) — deploys the `live` channel to `https://derby-day.web.app` on every push to `master` (and on manual `workflow_dispatch`, which fails loudly if the secret is missing).
+- [`.github/workflows/firebase-hosting-preview.yml`](./.github/workflows/firebase-hosting-preview.yml) — deploys a 7-day preview channel and comments the preview URL on every same-repo pull request.
+
+To activate automated deploys, add the `FIREBASE_SERVICE_ACCOUNT_DERBY_DAY` repository secret using either method:
+1. Run `firebase init hosting:github` locally in the repo (select `derby-day` and keep the existing workflows when prompted).
+2. Create a GCP service account in project `derby-day` with `roles/firebasehosting.admin`, `roles/firebaseauth.admin`, `roles/serviceusage.serviceUsageConsumer`, and `roles/serviceusage.apiKeysViewer`, save its JSON key as the GitHub repository secret `FIREBASE_SERVICE_ACCOUNT_DERBY_DAY`, then trigger **Actions → Deploy to Firebase Hosting → Run workflow**.
+
+Until that secret is added, pushes skip deployment cleanly with a notice in the workflow summary.

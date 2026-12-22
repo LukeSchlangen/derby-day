@@ -5,38 +5,79 @@ on:
     branches: [master, main]
   workflow_dispatch:
 
+concurrency:
+  group: firebase-hosting-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
 jobs:
-  deploy:
+  check:
+    name: Check Firebase credentials
     runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check_secret.outputs.enabled }}
+    steps:
+      - name: Check Firebase service account secret
+        id: check_secret
+        env:
+          HAS_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DERBY_DAY != '' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$HAS_SECRET" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Firebase Hosting deploy not configured yet"
+              echo ""
+              echo "Add the repository secret \`FIREBASE_SERVICE_ACCOUNT_DERBY_DAY\` to enable automatic live deploys to [https://derby-day.web.app](https://derby-day.web.app)."
+              echo ""
+              echo "- Run \`firebase init hosting:github\` locally (keeping the existing workflows), or"
+              echo "- Create a service account with \`roles/firebasehosting.admin\`, \`roles/firebaseauth.admin\`, \`roles/serviceusage.serviceUsageConsumer\`, and \`roles/serviceusage.apiKeysViewer\`, save its JSON key as \`FIREBASE_SERVICE_ACCOUNT_DERBY_DAY\`, and re-run this workflow."
+            } >> "$GITHUB_STEP_SUMMARY"
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::error::FIREBASE_SERVICE_ACCOUNT_DERBY_DAY secret is missing. Add it in repository Secrets before running a manual deploy."
+              exit 1
+            else
+              echo "::notice::Skipping Firebase Hosting deploy — add FIREBASE_SERVICE_ACCOUNT_DERBY_DAY in repository Secrets to enable automated deploys to https://derby-day.web.app."
+            fi
+          fi
+
+  deploy:
+    name: Build and deploy live
+    needs: check
+    if: needs.check.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.deploy_hosting.outputs.details_url || 'https://derby-day.web.app' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "npm"
-      - name: Check Firebase service account secret
-        id: check_secret
-        env:
-          HAS_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DERBY_DAY != '' }}
-        run: |
-          if [ "$HAS_SECRET" = "true" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping Firebase Hosting deploy — add FIREBASE_SERVICE_ACCOUNT_DERBY_DAY in repository Secrets to enable automated deploys."
-          fi
-      - if: steps.check_secret.outputs.enabled == 'true'
-        run: npm ci
-      - if: steps.check_secret.outputs.enabled == 'true'
-        run: npm run typecheck
-      - if: steps.check_secret.outputs.enabled == 'true'
-        run: npm test
-      - if: steps.check_secret.outputs.enabled == 'true'
-        run: npm run build
-      - if: steps.check_secret.outputs.enabled == 'true'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Deploy to Firebase Hosting live channel
+        id: deploy_hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DERBY_DAY }}
           channelId: live
           projectId: derby-day
+      - name: Write deployment summary
+        env:
+          DEPLOY_URL: ${{ steps.deploy_hosting.outputs.details_url || 'https://derby-day.web.app' }}
+        run: |
+          {
+            echo "### Deployed to Firebase Hosting"
+            echo ""
+            echo "- **Live URL**: $DEPLOY_URL"
+            echo "- **Project**: \`derby-day\`"
+            echo "- **Channel**: \`live\`"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,69 @@
+name: Deploy Firebase Hosting Preview
+
+on:
+  pull_request:
+
+concurrency:
+  group: firebase-hosting-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+jobs:
+  check:
+    name: Check Firebase credentials
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check_secret.outputs.enabled }}
+    steps:
+      - name: Check Firebase service account secret
+        id: check_secret
+        env:
+          HAS_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DERBY_DAY != '' }}
+        run: |
+          if [ "$HAS_SECRET" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Firebase Hosting preview deploy — add FIREBASE_SERVICE_ACCOUNT_DERBY_DAY in repository Secrets to enable PR preview URLs."
+          fi
+
+  preview:
+    name: Build and deploy preview
+    needs: check
+    if: needs.check.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Deploy to Firebase Hosting preview channel
+        id: deploy_preview
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DERBY_DAY }}
+          expires: 7d
+          projectId: derby-day
+      - name: Write preview summary
+        env:
+          PREVIEW_URL: ${{ steps.deploy_preview.outputs.details_url }}
+          EXPIRE_TIME: ${{ steps.deploy_preview.outputs.expire_time_formatted }}
+        run: |
+          {
+            echo "### Deployed Firebase Hosting Preview"
+            echo ""
+            echo "- **Preview URL**: $PREVIEW_URL"
+            echo "- **Expires**: $EXPIRE_TIME"
+            echo "- **Project**: \`derby-day\`"
+          } >> "$GITHUB_STEP_SUMMARY"
