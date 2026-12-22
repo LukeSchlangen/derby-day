@@ -1,0 +1,79 @@
+:root {
+  /* Turf Club & Racecourse Broadcast Palette */
+  --turf-950: #08231a;
+  --turf-900: #0f3d2e;
+  --turf-800: #154e3b;
+  --turf-700: #1d644d;
+  --turf-600: #287e62;
+  --turf-100: #e2f0e9;
+  --turf-50: #f2f8f5;
+
+  --parchment-50: #fdfbf6;
+  --parchment-100: #faf6ee;
+  --parchment-200: #f1e9d8;
+  --parchment-300: #e3d6bc;
+  --parchment-400: #cdbba0;
+
+  --leather-900: #3d210f;
+  --leather-800: #543018;
+  --leather-700: #6d3f1f;
+  --leather-600: #875029;
+  --leather-200: #ecdac8;
+
+  --brass-600: #9f6f1d;
+  --brass-500: #c59133;
+  --brass-400: #d4a24c;
+  --brass-300: #e5c17b;
+  --brass-100: #f8efd9;
+
+  --ink-950: #17120e;
+  --ink-900: #1d1712;
+  --ink-700: #463b31;
+  --ink-500: #6f6356;
+  --ink-400: #8e8274;
+
+  --danger-700: #912018;
+  --danger-600: #b42318;
+  --danger-100: #fee4e2;
+  --warning-700: #93370d;
+  --warning-500: #dc6803;
+  --warning-100: #fef0c7;
+  --success-700: #067647;
+  --success-600: #079455;
+  --success-100: #dcfae6;
+
+  /* Semantic aliases */
+  --surface-canvas: var(--parchment-100);
+  --surface-card: var(--parchment-50);
+  --surface-subtle: var(--parchment-200);
+  --surface-header: var(--turf-900);
+  --border-subtle: rgba(29, 23, 18, 0.12);
+  --border-strong: rgba(29, 23, 18, 0.22);
+
+  /* Typography */
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii & Shadows */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  --shadow-xs: 0 1px 2px rgba(23, 18, 14, 0.08);
+  --shadow-sm: 0 2px 8px rgba(23, 18, 14, 0.08), 0 1px 2px rgba(23, 18, 14, 0.05);
+  --shadow-md: 0 10px 26px rgba(23, 18, 14, 0.11), 0 2px 6px rgba(23, 18, 14, 0.06);
+  --shadow-lg: 0 24px 56px rgba(8, 35, 26, 0.22), 0 4px 14px rgba(23, 18, 14, 0.12);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+
+  /* Layout */
+  --header-height: 68px;
+  --content-max: 1180px;
+}

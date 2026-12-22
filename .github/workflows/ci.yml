@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Verify Firebase Hosting build output and config JSON
+        run: |
+          test -f build/index.html
+          test -f build/assets/horse_gifs/horse-1-fast.gif
+          test -f build/assets/horse_profile/horse-1.png
+          test -f build/assets/background/background-1-1.png
+          test -f build/assets/robots/robot-1.png
+          node -e "for (const f of ['firebase.json', '.firebaserc', 'database.rules.json', 'public/manifest.json']) JSON.parse(require('fs').readFileSync(f, 'utf8')); console.log('Firebase JSON configs valid')"

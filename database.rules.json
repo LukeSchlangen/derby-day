@@ -1,6 +1,38 @@
 {
   "rules": {
     ".read": "auth != null",
-    ".write": "auth != null"
+    ".write": false,
+    "horses": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$horseId": {
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 64"
+        },
+        "number": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+        },
+        "player": {
+          ".validate": "newData.val() == null || (newData.hasChild('name') && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 80)"
+        },
+        "whips": {
+          "$whipId": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+          }
+        }
+      }
+    },
+    "race_history": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["completedAt"]
+    },
+    "settings": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "trackId": {
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+      }
+    }
   }
 }
